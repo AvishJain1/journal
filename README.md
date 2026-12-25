@@ -10,7 +10,7 @@ Free, works offline, installs to your home screen, and needs no account.
 
 [**Open Nightjar →**](https://avishjain1.github.io/journal/)
 
-<img src="docs/screenshots/home.png.png" width="760" alt="Today: tonight's moon and a question">
+<img src="docs/screenshots/home.png" width="760" alt="Today: tonight's moon and a question">
 
 </div>
 
@@ -33,15 +33,15 @@ A journal is only honest if nobody else can read it. Plenty of apps put a PIN sc
 
 ## Screenshots
 
-<img src="docs/screenshots/year.png.png" width="49%" alt="A year of entries as constellations">
-<img src="docs/screenshots/calendar.png.png" width="49%" alt="A month in the calendar">
-<img src="docs/screenshots/mood.png.png" width="49%" alt="Mood by month, weekday and tag">
-<img src="docs/screenshots/entries.png.png" width="49%" alt="Search">
-<img src="docs/screenshots/dark.png.png" width="49%" alt="Dark theme">
-<img src="docs/screenshots/setup.png.png" width="49%" alt="Choosing a passphrase">
-<img src="docs/screenshots/phone.png.png" width="24%" alt="Today on a phone">
-<img src="docs/screenshots/phone-calendar.png.png" width="24%" alt="The calendar on a phone">
-<img src="docs/screenshots/phone-year.png.png" width="24%" alt="The year on a phone">
+<img src="docs/screenshots/year.png" width="49%" alt="A year of entries as constellations">
+<img src="docs/screenshots/calendar.png" width="49%" alt="A month in the calendar">
+<img src="docs/screenshots/mood.png" width="49%" alt="Mood by month, weekday and tag">
+<img src="docs/screenshots/entries.png" width="49%" alt="Search">
+<img src="docs/screenshots/dark.png" width="49%" alt="Dark theme">
+<img src="docs/screenshots/setup.png" width="49%" alt="Choosing a passphrase">
+<img src="docs/screenshots/phone.png" width="24%" alt="Today on a phone">
+<img src="docs/screenshots/phone-calendar.png" width="24%" alt="The calendar on a phone">
+<img src="docs/screenshots/phone-year.png" width="24%" alt="The year on a phone">
 
 ## How the lock works
 
