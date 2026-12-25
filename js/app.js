@@ -152,7 +152,7 @@ async function shrink(file) {
   const img = await createImageBitmap(file); const k = Math.min(1, 1800 / Math.max(img.width, img.height));
   const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); img.close();
-  return new Uint8Array(await (await new Promise((r) => { c.toBlob(r, 'image/jpeg', 0.85); })).arrayBuffer());
+  return new Uint8Array(await (await (await fetch(c.toDataURL('image/jpeg', 0.85))).blob()).arrayBuffer());
 }
 async function addPhotos(files) {
   const e = editing; let bad = 0; if (!e) return;
