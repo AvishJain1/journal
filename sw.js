@@ -1,6 +1,6 @@
 // Offline support: cache the whole app on install and serve it from the cache.
 // Change VERSION whenever a file changes, so installed copies pick up the update.
-const VERSION = 'nightjar-73866974';
+const VERSION = 'nightjar-ccd78595';
 const PREFIX = 'nightjar-';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
@@ -20,6 +20,8 @@ const SHELL = [
   'js/idb.js',
   'js/journal.js',
   'js/moon.js',
+  'js/steps.js',
+  'js/tour.js',
   'js/ui.js',
   'js/vault.js',
   'js/zip.js',

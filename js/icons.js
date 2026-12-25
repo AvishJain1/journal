@@ -9,6 +9,7 @@ export const ICONS = {
   edit: '<path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19z"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
   chart: '<path d="M5 20v-8M12 20V5M19 20v-6"/>',
+  stop: '<rect x="6.5" y="6.5" width="11" height="11" fill="currentColor"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 2.8v4M16 2.8v4"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
   star: '<path d="M12 3.5l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9L6.7 20l1.1-6-4.4-4.2 6-.8z"/>',

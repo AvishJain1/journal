@@ -31,6 +31,8 @@ A journal is only honest if nobody else can read it. Plenty of apps put a PIN sc
 - **Search** through everything, and filter by mood or tag. Tags are encrypted with the rest.
 - **Yours.** Encrypted backup and restore, a plain Markdown export, light and dark, offline. No account and no server.
 
+New here? A guided tour starts the first time you open it, and lives in Settings after that.
+
 ## Screenshots
 
 <img src="docs/screenshots/year.png" width="49%" alt="A year of entries as constellations">

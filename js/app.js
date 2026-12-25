@@ -6,6 +6,8 @@ import { moon, moonName, moonSvg } from './moon.js';
 import { MOODS, wordCount, titleOf, bodyOf, newest, search, snippet, lookBack, stats, constellation, tagsOf, readTags, allTags, monthGrid, moodTrends, toMarkdown, promptFor, example } from './journal.js';
 import { makeZip } from './zip.js';
 import { chart } from './charts.js';
+import { setupTour, tourRow } from './tour.js';
+import { TOUR } from './steps.js';
 
 const real = createVault(openDb('nightjar', ['v']));
 let vault = real; let demo = false;
@@ -165,7 +167,7 @@ let fresh = null;
 
 /* ---------- Settings ---------- */
 function settings() {
-  const sh = sheet({ title: 'Settings', body: h`<div class="settings"><div class="setting"><b>Theme</b>${segmented('theme', prefs.theme, [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']])}</div><div class="setting"><b>Lock after</b>${segmented('lock', prefs.lock, [[1, '1 min'], [5, '5 min'], [15, '15 min'], [0, 'Never']])}</div><div class="setting"><b>Moon as seen from</b>${segmented('south', prefs.south, [[false, 'North'], [true, 'South']])}</div>
+  const sh = sheet({ title: 'Settings', body: h`<div class="settings">${tourRow}<div class="setting"><b>Theme</b>${segmented('theme', prefs.theme, [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']])}</div><div class="setting"><b>Lock after</b>${segmented('lock', prefs.lock, [[1, '1 min'], [5, '5 min'], [15, '15 min'], [0, 'Never']])}</div><div class="setting"><b>Moon as seen from</b>${segmented('south', prefs.south, [[false, 'North'], [true, 'South']])}</div>
     ${demo ? '' : h`<div class="setting"><div><b>Backup</b><p>One file with everything in it, still encrypted. Your passphrase opens it.</p></div><div class="row"><button class="btn small" data-x="backup">Back up</button><button class="btn small" data-x="restore">Restore</button></div></div><div class="setting"><b>Passphrase</b><button class="btn small" data-x="pass">Change</button></div>`}
     <div class="setting"><div><b>Export to read elsewhere</b><p>A zip of Markdown files and photos. Anyone who has the file can read it.</p></div><button class="btn small" data-x="zip">Export</button></div>${demo ? '' : h`<div class="setting"><div><b>Delete everything</b><p>Every entry and photo on this device.</p></div><button class="btn small" data-x="wipe">Delete</button></div>`}</div>`, onClose: () => { if (vault.open && !editing) route(); } });
   sh.el.addEventListener('click', async (e) => {
@@ -246,4 +248,5 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) flush
 addEventListener('pagehide', flush);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(prefs.theme));
 route();
+setupTour(TOUR);
 registerServiceWorker();
