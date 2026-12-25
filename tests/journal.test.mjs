@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createVault, memoryDb, strength, toB64, fromB64 } from '../js/vault.js';
 import { moon, moonName, moonPath } from '../js/moon.js';
-import { wordCount, titleOf, bodyOf, search, snippet, lookBack, stats, constellation, toMarkdown, promptFor, example, PROMPTS } from '../js/journal.js';
+import { wordCount, titleOf, bodyOf, search, snippet, lookBack, stats, constellation, toMarkdown, promptFor, example, PROMPTS, readTags, allTags, monthGrid, moodTrends } from '../js/journal.js';
 import { makeZip } from '../js/zip.js';
 
 const E = (id, day, text, x = {}) => ({ id, day, at: 0, text, mood: null, prompt: null, photos: [], ...x });
@@ -73,4 +73,14 @@ test('export, prompts, example and stats', () => {
   assert.ok(PROMPTS.includes(promptFor('2026-01-01'))); assert.notEqual(promptFor('2026-01-01'), promptFor('2026-01-01', 1)); assert.notEqual(promptFor('2026-01-01'), promptFor('2026-01-02'));
   const x = example('2026-06-20'); assert.equal(new Set(x.map((e) => e.id)).size, x.length); assert.ok(x.every((e) => e.day < '2026-06-20')); assert.ok(lookBack(x, '2026-06-20').length); assert.ok(stats(x, '2026-06-20').words > 1000);
   assert.deepEqual([...makeZip([{ name: 'a', bytes: new Uint8Array([9]) }]).slice(0, 2)], [80, 75]);
+});
+
+test('tags are tidied, counted, searched and exported', () => {
+  assert.deepEqual(readTags(' #Home, home ,Long  Walks;; #'), ['home', 'long walks']); const l = [E('1', '2026-01-01', 'a', { tags: ['home', 'sea'] }), E('2', '2026-01-02', 'b', { tags: ['sea'] }), E('3', '2026-01-03', 'sea')]; assert.deepEqual(allTags(l), [{ tag: 'sea', n: 2 }, { tag: 'home', n: 1 }]);
+  assert.deepEqual(search(l, '', null, 'sea').map((e) => e.id), ['2', '1']); assert.deepEqual(search(l, 'sea').map((e) => e.id), ['3', '2', '1']); assert.match(toMarkdown(l[0]), /tags: \["home", "sea"\]/); assert.ok(!toMarkdown(l[2]).includes('tags'));
+});
+test('the calendar starts on Monday and holds every day once', () => { const g = monthGrid(2026, 3); assert.equal(g[0].indexOf('2026-03-01'), 6); assert.equal(g.flat().filter(Boolean).length, 31); assert.ok(g.every((w) => w.length === 7)); assert.equal(monthGrid(2027, 2).length, 4); assert.equal(monthGrid(2028, 2).flat().filter(Boolean).length, 29); });
+test('mood trends average by month, weekday and tag', () => {
+  const l = [E('1', '2026-01-05', 'a', { mood: 5, tags: ['sea'] }), E('2', '2026-01-12', 'a', { mood: 4, tags: ['sea'] }), E('3', '2026-02-02', 'a', { mood: 3, tags: ['sea'] }), E('4', '2026-02-03', 'a', { mood: 1 }), E('5', '2026-02-04', 'a'), E('6', '2025-02-04', 'a', { mood: 1 })]; const t = moodTrends(l, 2026);
+  assert.equal(t.count, 4); assert.equal(t.avg, 3.25); assert.deepEqual(t.months, [{ key: 1, n: 2, avg: 4.5 }, { key: 2, n: 2, avg: 2 }]); assert.deepEqual(t.days, [{ key: 1, n: 3, avg: 4 }]); assert.deepEqual(t.tags, [{ key: 'sea', n: 3, avg: 4 }]);
 });

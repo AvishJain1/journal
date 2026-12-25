@@ -3,8 +3,9 @@ import { openDb } from './idb.js';
 import { todayKey, uid, fmtDate, fromKey, pad } from './dates.js';
 import { createVault, memoryDb, strength } from './vault.js';
 import { moon, moonName, moonSvg } from './moon.js';
-import { MOODS, wordCount, titleOf, bodyOf, newest, search, snippet, lookBack, stats, constellation, toMarkdown, promptFor, example } from './journal.js';
+import { MOODS, wordCount, titleOf, bodyOf, newest, search, snippet, lookBack, stats, constellation, tagsOf, readTags, allTags, monthGrid, moodTrends, toMarkdown, promptFor, example } from './journal.js';
 import { makeZip } from './zip.js';
+import { chart } from './charts.js';
 
 const real = createVault(openDb('nightjar', ['v']));
 let vault = real; let demo = false;
@@ -56,9 +57,9 @@ setInterval(checkIdle, 10000);
 
 /* ---------- Pages ---------- */
 function chrome(tab, body) {
-  render(app, h`<div class="shell"><header class="top"><a class="brand" href="#/">Nightjar</a><nav class="tabs" aria-label="Pages">${[['', 'Today', 'moon'], ['entries', 'Entries', 'list'], ['year', 'Year', 'star']].map(([k, l, i]) => h`<a href="#/${k}" ${k === tab ? raw('aria-current="page"') : ''}>${icon(i)}${l}</a>`)}</nav><button class="btn primary" data-do="new">${icon('edit')}Write</button><button class="icon-btn" data-do="lock" aria-label="Lock" title="Lock (L)">${icon('lock')}</button><button class="icon-btn" data-do="settings" aria-label="Settings" title="Settings">${icon('gear')}</button></header>${demo ? h`<div class="demo"><p>You’re looking at an example. Nothing here is saved.</p><button class="btn small" data-do="lock">Start my own</button></div>` : ''}<main>${body}</main></div>`);
+  render(app, h`<div class="shell"><header class="top"><a class="brand" href="#/">Nightjar</a><nav class="tabs" aria-label="Pages">${[['', 'Today', 'moon'], ['entries', 'Entries', 'list'], ['calendar', 'Calendar', 'calendar'], ['year', 'Year', 'star']].map(([k, l, i]) => h`<a href="#/${k}" ${k === tab ? raw('aria-current="page"') : ''}>${icon(i)}${l}</a>`)}</nav><button class="btn primary" data-do="new">${icon('edit')}Write</button><button class="icon-btn" data-do="lock" aria-label="Lock" title="Lock (L)">${icon('lock')}</button><button class="icon-btn" data-do="settings" aria-label="Settings" title="Settings">${icon('gear')}</button></header>${demo ? h`<div class="demo"><p>You’re looking at an example. Nothing here is saved.</p><button class="btn small" data-do="lock">Start my own</button></div>` : ''}<main>${body}</main></div>`);
 }
-const row = (e, { q = '', ago } = {}) => h`<a class="ent" href="#/e/${e.id}"><span class="d"><b>${Number(e.day.slice(8))}</b>${fmtDate(e.day, { month: 'short' })}</span><span><span class="t">${titleOf(e)}</span><p>${q ? snippet(e.text, q).map((x) => (x.hit ? h`<mark>${x.t}</mark>` : x.t)) : bodyOf(e)}</p>${ago ? h`<small class="muted">${ago}</small>` : ''}</span><span class="side">${e.photos.length ? icon('image') : ''}${raw(moonSvg(moon(noon(e.day)), prefs.south, 'tiny'))}${e.mood ? h`<span title="${MOODS[e.mood - 1]}">${wx(e.mood)}</span><span class="vh">${MOODS[e.mood - 1]}</span>` : ''}</span></a>`;
+const row = (e, { q = '', ago } = {}) => h`<a class="ent" href="#/e/${e.id}"><span class="d"><b>${Number(e.day.slice(8))}</b>${fmtDate(e.day, { month: 'short' })}</span><span><span class="t">${titleOf(e)}</span><p>${q ? snippet(e.text, q).map((x) => (x.hit ? h`<mark>${x.t}</mark>` : x.t)) : bodyOf(e)}</p>${ago || tagsOf(e).length ? h`<small class="muted">${[ago, tagsOf(e).map((t) => `#${t}`).join(' ')].filter(Boolean).join('. ')}</small>` : ''}</span><span class="side">${e.photos.length ? icon('image') : ''}${raw(moonSvg(moon(noon(e.day)), prefs.south, 'tiny'))}${e.mood ? h`<span title="${MOODS[e.mood - 1]}">${wx(e.mood)}</span><span class="vh">${MOODS[e.mood - 1]}</span>` : ''}</span></a>`;
 let skip = 0;
 function home() {
   const today = todayKey(); const hr = new Date().getHours(); const list = all(); const m = moon(new Date()); const st = stats(list, today);
@@ -67,22 +68,40 @@ function home() {
     ${back.length ? h`<h2>Looking back</h2>${back.map((b) => row(b.e, { ago: b.ago }))}` : ''}
     ${list.length ? h`<h2>Lately</h2>${st.run > 1 ? h`<p class="muted">${st.run} days in a row.</p>` : ''}${newest(list).filter((e) => !seen.has(e.id)).slice(0, 6).map((e) => row(e))}` : h`<h2>Nothing here yet</h2><p class="muted">Write one line about today. It counts.</p>`}`);
 }
-let q = ''; let mood = null; let shown = 60;
+let q = ''; let mood = null; let tag = null; let shown = 60;
 const moodRow = (now) => h`<div class="moods" role="group" aria-label="How was the day?">${MOODS.map((l, i) => h`<button type="button" data-mood="${i + 1}" aria-pressed="${now === i + 1}" title="${l}" aria-label="${l}">${wx(i + 1)}<span>${l}</span></button>`)}</div>`;
 function entries() {
-  chrome('entries', h`<div class="tools"><input type="search" id="q" value="${q}" placeholder="Search everything you’ve written" aria-label="Search entries">${moodRow(mood)}</div><div id="list"></div>`);
+  chrome('entries', h`<div class="tools"><input type="search" id="q" value="${q}" placeholder="Search everything you’ve written" aria-label="Search entries">${moodRow(mood)}</div><div class="tagrow" id="tags"></div><div id="list"></div>`);
   drawList();
 }
 function drawList() {
-  const list = search(all(), q, mood); let m = '';
-  render($('#list'), list.length ? h`${q || mood ? h`<p class="muted" style="margin-top:16px">${list.length} ${list.length === 1 ? 'entry' : 'entries'}</p>` : ''}${list.slice(0, shown).map((e) => { const k = e.day.slice(0, 7); const head = k !== m; m = k; return h`${head ? h`<h2>${fmtDate(e.day, { month: 'long', year: 'numeric' })}</h2>` : ''}${row(e, { q })}`; })}${list.length > shown ? h`<p style="margin-top:18px"><button class="btn" data-do="more">Show more</button></p>` : ''}` : h`<p class="muted" style="margin-top:24px">${vault.entries.size ? 'Nothing matches.' : 'Nothing written yet.'}</p>`);
+  const tags = allTags(all()); if (tag && !tags.some((t) => t.tag === tag)) tag = null;
+  render($('#tags'), tags.slice(0, 14).map((t) => h`<button data-tag="${t.tag}" aria-pressed="${t.tag === tag}">#${t.tag} <small>${t.n}</small></button>`));
+  const list = search(all(), q, mood, tag); let m = '';
+  render($('#list'), list.length ? h`${q || mood || tag ? h`<p class="muted" style="margin-top:16px">${list.length} ${list.length === 1 ? 'entry' : 'entries'}</p>` : ''}${list.slice(0, shown).map((e) => { const k = e.day.slice(0, 7); const head = k !== m; m = k; return h`${head ? h`<h2>${fmtDate(e.day, { month: 'long', year: 'numeric' })}</h2>` : ''}${row(e, { q })}`; })}${list.length > shown ? h`<p style="margin-top:18px"><button class="btn" data-do="more">Show more</button></p>` : ''}` : h`<p class="muted" style="margin-top:24px">${vault.entries.size ? 'Nothing matches.' : 'Nothing written yet.'}</p>`);
+}
+const nowMonth = () => todayKey().slice(0, 7);
+let calMonth = nowMonth();
+function calendar() {
+  const [y, m] = calMonth.split('-').map(Number); const today = todayKey(); const by = new Map(); newest(all()).forEach((e) => { if (e.day.startsWith(calMonth)) by.set(e.day, [...(by.get(e.day) || []), e]); });
+  const names = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i)); const n = [...by.values()].flat().length;
+  chrome('calendar', h`<div class="yr"><button class="icon-btn" data-cal="-1" aria-label="Previous month">${icon('left')}</button><h1>${fmtDate(`${calMonth}-01`, { month: 'long', year: 'numeric' })}</h1><button class="icon-btn" data-cal="1" aria-label="Next month" ${calMonth >= nowMonth() ? 'disabled' : ''}>${icon('right')}</button></div><p class="muted" style="margin-left:14px">${n ? `${n} ${n === 1 ? 'entry' : 'entries'}. ` : ''}Press an empty day to write about it.</p>
+    <div class="cal" role="grid" aria-label="${fmtDate(`${calMonth}-01`, { month: 'long', year: 'numeric' })}"><div role="row">${names.map((d) => h`<span role="columnheader" class="wd">${d.toLocaleDateString(undefined, { weekday: 'short' })}</span>`)}</div>${monthGrid(y, m).map((w) => h`<div role="row">${w.map((day) => { if (!day) return h`<span role="gridcell"></span>`; const l = by.get(day); const e = l?.[0]; const num = Number(day.slice(8));
+      return h`<span role="gridcell">${e ? h`<a class="day has ${day === today ? 'today' : ''}" href="#/e/${e.id}" aria-label="${fmtDate(day)}: ${titleOf(e)}${e.mood ? `, ${MOODS[e.mood - 1]}` : ''}"><b>${num}</b>${e.mood ? wx(e.mood) : ''}<span class="tt">${titleOf(e)}${l.length > 1 ? `, and ${l.length - 1} more` : ''}</span></a>` : day <= today ? h`<button class="day ${day === today ? 'today' : ''}" data-day="${day}" aria-label="Write about ${fmtDate(day)}"><b>${num}</b></button>` : h`<span class="day later"><b>${num}</b></span>`}</span>`; })}</div>`)}</div>`);
+}
+/** Mood by month, weekday and tag, under the year's stars. */
+function moodPart(t) {
+  if (t.count < 5) return h`<h2>Mood</h2><p class="muted">Pick a mood on a few more entries and patterns will show here.</p>`;
+  const bars = (rows, name) => h`<div class="mb">${rows.map((r) => h`<span>${name(r.key)}</span><i><u style="width:${((r.avg - 1) / 4) * 100}%"></u></i><span class="muted">${MOODS[Math.round(r.avg) - 1]}, ${r.n} ${r.n === 1 ? 'entry' : 'entries'}</span>`)}</div>`;
+  return h`<h2>Mood</h2><p class="muted">${MOODS[Math.round(t.avg) - 1]} on average, over ${t.count} entries.</p>${t.months.length > 1 ? h`<figure class="chart" id="mt"></figure>` : ''}<div class="mcols">${t.days.length > 1 ? h`<section><h3>By day of the week</h3>${bars(t.days, (k) => new Date(2024, 0, 7 + k).toLocaleDateString(undefined, { weekday: 'long' }))}</section>` : ''}${t.tags.length ? h`<section><h3>By tag</h3>${bars(t.tags.slice(0, 8), (k) => `#${k}`)}</section>` : ''}</div>`;
 }
 let year = Number(todayKey().slice(0, 4));
 function yearPage() {
-  const by = new Map(); newest(all()).reverse().forEach((e) => by.set(e.day, e)); const mine = all().filter((e) => e.day.startsWith(`${year}-`)); const st = stats(mine, todayKey()); const now = Number(todayKey().slice(0, 4));
+  const by = new Map(); newest(all()).reverse().forEach((e) => by.set(e.day, e)); const mine = all().filter((e) => e.day.startsWith(`${year}-`)); const st = stats(mine, todayKey()); const trend = moodTrends(mine, year); const now = Number(todayKey().slice(0, 4));
   chrome('year', h`<div class="yr"><button class="icon-btn" data-year="-1" aria-label="Previous year">${icon('left')}</button><h1>${year}</h1><button class="icon-btn" data-year="1" aria-label="Next year" ${year >= now ? 'disabled' : ''}>${icon('right')}</button></div><p class="muted" style="margin-left:14px">${mine.length ? `${st.count} ${st.count === 1 ? 'entry' : 'entries'} on ${st.days} ${st.days === 1 ? 'day' : 'days'}, ${st.words.toLocaleString()} words. Each star is a day you wrote. Longer entries shine brighter.` : 'No stars this year.'}</p>
     <div class="field-sky">${Array.from({ length: 12 }, (_, i) => { const pts = constellation(year, i + 1); const lit = pts.filter((p) => by.has(p.day)); return h`<section><h3>${fromKey(pts[0].day).toLocaleDateString(undefined, { month: 'long' })}</h3><svg viewBox="0 0 300 180" role="group" aria-label="${lit.length} days written"><path class="path" d="${lit.map((p, k) => `${k ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('')}"/>${pts.filter((p) => !by.has(p.day)).map((p) => h`<circle class="dust" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="1.1"/>`)}${lit.map((p) => { const e = by.get(p.day); const r = 2.8 + Math.min(4.4, Math.sqrt(wordCount(e.text)) * 0.55); return h`<a href="#/e/${e.id}" aria-label="${fmtDate(e.day)}: ${titleOf(e)}"><title>${fmtDate(e.day)}: ${titleOf(e)}</title><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(r * 2).toFixed(1)}" fill="${COLORS[(e.mood || 3) - 1]}" opacity=".18"/><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r.toFixed(1)}" fill="${COLORS[(e.mood || 3) - 1]}"/><circle class="hit" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="10"/></a>`; })}</svg></section>`; })}</div>
-    <div class="legend">${MOODS.map((l, i) => h`<span><i style="--c:${COLORS[i]}"></i>${l}</span>`)}</div>`);
+    <div class="legend">${MOODS.map((l, i) => h`<span><i style="--c:${COLORS[i]}"></i>${l}</span>`)}</div>${mine.length ? moodPart(trend) : ''}`);
+  if ($('#mt')) chart($('#mt'), { type: 'line', rows: trend.months.map((x) => ({ at: (x.key - 1) / 11, label: new Date(year, x.key - 1, 1).toLocaleDateString(undefined, { month: 'short' }), value: Number(x.avg.toFixed(2)), tip: `${new Date(year, x.key - 1, 1).toLocaleDateString(undefined, { month: 'long' })}: ${MOODS[Math.round(x.avg) - 1]}, from ${x.n} ${x.n === 1 ? 'entry' : 'entries'}` })), label: `Average mood by month, ${year}`, whole: true, min: 1, max: 5, fmt: (v) => MOODS[Math.round(v) - 1] || '' });
 }
 
 /* ---------- Writing ---------- */
@@ -110,13 +129,22 @@ function write(e) {
   editing = e;
   render(app, h`<div class="write"><header class="top"><button class="icon-btn" data-do="back" aria-label="Back">${icon('left')}</button><span class="status" role="status"></span><button class="icon-btn" data-do="photo" aria-label="Add photos" title="Add photos">${icon('image')}</button><button class="icon-btn" data-do="entrymenu" aria-label="More">${icon('more')}</button></header>
     <h1>${fmtDate(e.day, { weekday: 'long', day: 'numeric', month: 'long', ...(e.day.slice(0, 4) === todayKey().slice(0, 4) ? {} : { year: 'numeric' }) })}</h1><div class="meta">${raw(moonSvg(moon(noon(e.day)), prefs.south, 'tiny'))}<span>${moonName(moon(noon(e.day)))}</span><span id="wc"></span></div>${moodRow(e.mood)}${e.prompt ? h`<p class="q"><span class="grow">${e.prompt}</span><button class="icon-btn" data-do="noprompt" aria-label="Remove the question">${icon('close')}</button></p>` : ''}
-    <textarea id="t" aria-label="Your entry" placeholder="${e.prompt ? '' : 'What happened?'}" spellcheck="true"></textarea><div class="pics"></div></div>`);
+    <textarea id="t" aria-label="Your entry" placeholder="${e.prompt ? '' : 'What happened?'}" spellcheck="true"></textarea><div class="tagbox"></div><div class="pics"></div></div>`);
   const ta = $('#t'); ta.value = e.text;
   const fit = () => { const y = scrollY; ta.style.height = 'auto'; ta.style.height = `${ta.scrollHeight}px`; scrollTo(0, y); const n = wordCount(ta.value); $('#wc').textContent = n ? `${n} ${n === 1 ? 'word' : 'words'}` : ''; };
   fit(); document.fonts?.ready.then(() => { if (ta.isConnected) fit(); });
   ta.addEventListener('input', () => { e.text = ta.value; fit(); change(); });
   if (!e.text) ta.focus();
-  drawPics();
+  drawPics(); drawTags();
+}
+function drawTags(focus) {
+  const e = editing; const have = tagsOf(e); const more = allTags(all()).map((t) => t.tag).filter((t) => !have.includes(t));
+  render($('.tagbox'), h`${have.map((t) => h`<button type="button" data-untag="${t}" aria-label="Remove tag ${t}">#${t}${icon('close')}</button>`)}<input id="tg" list="tgl" placeholder="${have.length ? 'Another tag' : 'Add tags'}" aria-label="Add a tag" autocomplete="off" autocapitalize="off" maxlength="60"><datalist id="tgl">${more.map((t) => h`<option value="${t}"></option>`)}</datalist>`);
+  const i = $('#tg'); if (focus) i.focus();
+  // Adding on blur as well means a half-finished tag isn't lost when you press Back.
+  const add = (again) => { const t = readTags([...tagsOf(e), i.value].join(',')); i.value = ''; if (t.length === tagsOf(e).length) return; e.tags = t; change(); if (editing === e) drawTags(again); };
+  i.addEventListener('keydown', (x) => { if (x.key === 'Enter' || x.key === ',') { x.preventDefault(); add(true); } if (x.key === 'Backspace' && !i.value && tagsOf(e).length) { e.tags = tagsOf(e).slice(0, -1); change(); drawTags(true); } });
+  i.addEventListener('change', () => { if (i.value.trim()) add(false); });
 }
 async function drawPics() { const e = editing; const list = await Promise.all(e.photos.map(async (id) => [id, await photoUrl(id)])); if (editing === e && $('.pics')) render($('.pics'), list.map(([id, u]) => h`<button data-pic="${id}" aria-label="Open photo"><img src="${u}" alt=""></button>`)); }
 /** Redraw as a JPEG no larger than 1800 pixels. That also drops the location and camera details in the file. */
@@ -132,7 +160,7 @@ async function addPhotos(files) {
   if (editing === e) { change(); drawPics(); }
   if (bad) toast(`${bad} ${bad === 1 ? 'file' : 'files'} couldn’t be added`);
 }
-const start = (prompt = null, day = todayKey()) => { fresh = { id: uid(), day, at: Date.now(), text: '', mood: null, prompt, photos: [] }; go(`e/${fresh.id}`); };
+const start = (prompt = null, day = todayKey()) => { fresh = { id: uid(), day, at: Date.now(), text: '', mood: null, tags: [], prompt, photos: [] }; go(`e/${fresh.id}`); };
 let fresh = null;
 
 /* ---------- Settings ---------- */
@@ -185,6 +213,10 @@ app.addEventListener('click', (e) => {
   if (link) cameFrom = true;
   const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
   if (d.do) { if (['new', 'answer'].includes(d.do)) cameFrom = true; act[d.do](t); }
+  if (d.tag) { tag = tag === d.tag ? null : d.tag; shown = 60; drawList(); $(`[data-tag="${CSS.escape(d.tag)}"]`)?.focus(); }
+  if (d.untag) { editing.tags = tagsOf(editing).filter((x) => x !== d.untag); change(); drawTags(true); }
+  if (d.cal) { const [y, m] = calMonth.split('-').map(Number); const k = new Date(y, m - 1 + Number(d.cal), 1); calMonth = `${k.getFullYear()}-${pad(k.getMonth() + 1)}`; calendar(); $(`[data-cal="${d.cal}"]`)?.focus(); }
+  if (d.day) { cameFrom = true; start(null, d.day); }
   if (d.year) { year += Number(d.year); yearPage(); $(`[data-year="${d.year}"]`)?.focus(); }
   if (d.mood) { const n = Number(d.mood); if (editing) { editing.mood = editing.mood === n ? null : n; change(); } else { mood = mood === n ? null : n; shown = 60; drawList(); } const now = editing ? editing.mood : mood; $$('[data-mood]').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.mood) === now)); }
   if (d.pic) { const id = d.pic; const sh = sheet({ title: 'Photo', className: 'wide big', body: h`<img src="${urls.get(id)}" alt="">`, foot: h`<button class="btn quiet push" data-rm>Remove</button><button class="btn" data-close>Close</button>` }); $('[data-rm]', sh.el).addEventListener('click', () => { const at = editing.photos.indexOf(id); editing.photos.splice(at, 1); sh.close(); change(); drawPics(); const en = editing; toast('Photo removed', { action: 'Undo', onAction: () => { if (editing !== en) return; en.photos.splice(at, 0, id); change(); drawPics(); } }); }); }
@@ -207,7 +239,7 @@ async function route() {
   if (view !== 'e') { editing = null; freeUrls(); }
   if (view === 'new') { history.replaceState(null, '', '#/'); start(); return; }
   if (view === 'e') { const e = vault.entries.get(id); if (e) { if (editing?.id !== id) freeUrls(); write(structuredClone(e)); return; } if (fresh?.id === id) { write(fresh); return; } editing = null; history.replaceState(null, '', '#/'); }
-  ({ entries, year: yearPage }[view] || home)();
+  ({ entries, calendar, year: yearPage }[view] || home)();
 }
 addEventListener('popstate', () => { $$('dialog[open]').forEach((d) => d.close()); scrollTo(0, 0); route(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else checkIdle(); });

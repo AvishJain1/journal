@@ -8,10 +8,28 @@ export const bodyOf = (e) => e.text.trim().split('\n').slice(1).join(' ').replac
 export const newest = (list) => [...list].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : b.at - a.at));
 const fold = (t) => t.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
-/** Every word must appear. Mood is 1 to 5, or null for any. */
-export function search(list, q, mood = null) {
+export const tagsOf = (e) => e.tags || [];
+/** "Swimming, #home  home" -> ['swimming', 'home'] */
+export const readTags = (text) => [...new Set(text.split(/[,;\n]+/).map((t) => t.replace(/^[\s#]+/, '').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 30)).filter(Boolean))].slice(0, 12);
+/** Every tag in use, most used first. */
+export function allTags(list) { const m = new Map(); for (const e of list) for (const t of tagsOf(e)) m.set(t, (m.get(t) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([tag, n]) => ({ tag, n })); }
+
+/** The weeks of a month, Monday first, with nulls outside it. */
+export function monthGrid(year, month) {
+  const first = (new Date(year, month - 1, 1).getDay() + 6) % 7; const len = new Date(year, month, 0).getDate(); const cells = [...Array(first).fill(null), ...Array.from({ length: len }, (_, i) => `${year}-${pad(month)}-${pad(i + 1)}`)];
+  while (cells.length % 7) cells.push(null); return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
+}
+const mean = (l) => (l.length ? l.reduce((n, e) => n + e.mood, 0) / l.length : null);
+/** Average mood by month, weekday and tag. Averages of fewer than `least` entries say too little, so they're left out of the last two. */
+export function moodTrends(list, year, least = 3) {
+  const mine = list.filter((e) => e.mood && e.day.startsWith(`${year}-`)); const group = (keys, of) => keys.map((key) => { const l = mine.filter((e) => of(e, key)); return { key, n: l.length, avg: mean(l) }; });
+  return { count: mine.length, avg: mean(mine), months: group([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], (e, k) => Number(e.day.slice(5, 7)) === k).filter((x) => x.n), days: group([1, 2, 3, 4, 5, 6, 0], (e, k) => fromKey(e.day).getDay() === k).filter((x) => x.n >= least), tags: group(allTags(mine).map((t) => t.tag), (e, k) => tagsOf(e).includes(k)).filter((x) => x.n >= least).sort((a, b) => b.avg - a.avg) };
+}
+
+/** Every word must appear, in the text or the tags. Mood is 1 to 5, or null for any. */
+export function search(list, q, mood = null, tag = null) {
   const words = fold(q).split(/\s+/).filter(Boolean);
-  return newest(list).filter((e) => (!mood || e.mood === mood) && words.every((w) => fold(e.text).includes(w)));
+  return newest(list).filter((e) => (!mood || e.mood === mood) && (!tag || tagsOf(e).includes(tag)) && words.every((w) => fold(`${e.text} ${tagsOf(e).join(' ')}`).includes(w)));
 }
 /** The part of an entry around the first match, cut into plain and matching pieces. */
 export function snippet(text, q, size = 150) {
@@ -47,7 +65,7 @@ export function constellation(year, month) {
   return Array.from({ length: len }, (_, i) => ({ day: `${year}-${pad(month)}-${pad(i + 1)}`, x: 18 + (264 * i) / (len - 1) + (rnd(i + 10) - 0.5) * 7, y: 90 + tall * Math.sin((i / len) * Math.PI * 2 * waves + phase) + (rnd(i + 60) - 0.5) * 38 }));
 }
 export function toMarkdown(e, photoNames = []) {
-  const head = ['---', `date: ${e.day}`, ...(e.mood ? [`mood: ${MOODS[e.mood - 1].toLowerCase()}`] : []), ...(e.prompt ? [`prompt: ${JSON.stringify(e.prompt)}`] : []), '---', ''];
+  const head = ['---', `date: ${e.day}`, ...(e.mood ? [`mood: ${MOODS[e.mood - 1].toLowerCase()}`] : []), ...(tagsOf(e).length ? [`tags: [${tagsOf(e).map((t) => JSON.stringify(t)).join(', ')}]`] : []), ...(e.prompt ? [`prompt: ${JSON.stringify(e.prompt)}`] : []), '---', ''];
   return `${head.join('\n')}\n${e.text.trim()}\n${photoNames.map((n) => `\n![](${n})\n`).join('')}`;
 }
 
@@ -68,6 +86,7 @@ const LONG = [
   ['Halfway through the book\nI’ve started reading slower so it lasts. There’s a chapter that is just a woman describing a kitchen and I’ve read it three times.', 4, 'What are you reading, watching or listening to?'],
 ];
 const BRIEF = [['Long day, short walk, early night.', 3], ['Rain on the skylight all evening. Didn’t mind.', 3], ['Sam came over. We talked until the candles went out.', 5], ['Headache. Cancelled everything and nobody died.', 2], ['Finally planted the garlic.', 4], ['Ran for the bus and caught it.', 4], ['Too many meetings. Not one of them needed me.', 2], ['Found the photo of the old flat. We were so young and so cold.', 3], ['Pancakes for dinner. No regrets.', 5], ['Saw a fox on the wall, and it saw me.', 5], ['Fixed the tap. It took four hours and one video.', 4], ['Missed Dad today, out of nowhere, in the cereal aisle.', 1], ['Quiet. Good quiet.', 4], ['Work ran late and I let it.', 2]];
+const ABOUT = [[/swim|swan|river/i, 'water'], [/mum|dad|said sorry/i, 'family'], [/work|meeting|presentation|slide/i, 'work'], [/soup|pancake|pastry|dinner/i, 'food'], [/sam |priya|daughter/i, 'people'], [/frost|garlic|beetroot|fox|rain/i, 'outdoors'], [/flat|tap|drawer|house/i, 'home'], [/book|chapter/i, 'reading']];
 export function example(today) {
   let k = 11; const rnd = () => { k = (k * 16807) % 2147483647; return k / 2147483647; };
   const out = []; let l = 0; let b = 0;
@@ -78,5 +97,6 @@ export function example(today) {
   }
   const year = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
   if (today.slice(5) !== '02-29') { const day = year; const [text, mood, prompt] = LONG[4]; const i = out.findIndex((e) => e.day === day); const e = { id: 'xy', day, at: fromKey(day).getTime() + 79200000, text, mood, prompt, photos: [] }; if (i >= 0) out[i] = e; else out.push(e); }
+  out.forEach((e) => { e.tags = ABOUT.filter(([re]) => re.test(e.text)).map(([, t]) => t).slice(0, 2); });
   return out;
 }

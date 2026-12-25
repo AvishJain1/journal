@@ -24,18 +24,23 @@ A journal is only honest if nobody else can read it. Plenty of apps put a PIN sc
 - **An easy start.** A new question each day, or a blank page. Entries save as you type.
 - **The moon you wrote under.** Each entry shows that night's moon, worked out from the date. The sky on the front page follows the time of day.
 - **Your year as a night sky.** Every day you wrote is a star, joined into a constellation for each month. Longer entries shine brighter and colour shows your mood.
+- **A calendar.** See the month at a glance, with the mood of each day. Press an empty day to fill it in.
+- **Mood trends.** How each month went, which weekdays are brightest, and how you feel around each tag.
 - **Looking back.** What you wrote on this date a year ago, or six, three or one month ago.
 - **Photos,** encrypted too. Location and camera details are removed when you add them.
-- **Search** through everything, and filter by mood.
+- **Search** through everything, and filter by mood or tag. Tags are encrypted with the rest.
 - **Yours.** Encrypted backup and restore, a plain Markdown export, light and dark, offline. No account and no server.
 
 ## Screenshots
 
 <img src="docs/screenshots/year.png.png" width="49%" alt="A year of entries as constellations">
+<img src="docs/screenshots/calendar.png.png" width="49%" alt="A month in the calendar">
+<img src="docs/screenshots/mood.png.png" width="49%" alt="Mood by month, weekday and tag">
 <img src="docs/screenshots/entries.png.png" width="49%" alt="Search">
 <img src="docs/screenshots/dark.png.png" width="49%" alt="Dark theme">
 <img src="docs/screenshots/setup.png.png" width="49%" alt="Choosing a passphrase">
 <img src="docs/screenshots/phone.png.png" width="24%" alt="Today on a phone">
+<img src="docs/screenshots/phone-calendar.png.png" width="24%" alt="The calendar on a phone">
 <img src="docs/screenshots/phone-year.png.png" width="24%" alt="The year on a phone">
 
 ## How the lock works
